@@ -1,0 +1,7 @@
+{
+  "name": "gauge-helper",
+  "private": true,
+  "scripts": {
+    "helper": "bash scripts/helper.sh"
+  }
+}
