@@ -1,10 +1,22 @@
 import Foundation
 
 public enum Provider: String, CaseIterable, Identifiable, Sendable {
-    case codex = "Codex", claude = "Claude"
+    case codex = "Codex", claude = "Claude", antigravity = "Antigravity"
     public var id: String { rawValue }
-    public var executable: String { rawValue.lowercased() }
-    public var loginCommand: String { self == .codex ? "codex login" : "claude auth login" }
+    public var executable: String {
+        switch self {
+        case .codex: "codex"
+        case .claude: "claude"
+        case .antigravity: "agy"
+        }
+    }
+    public var loginCommand: String {
+        switch self {
+        case .codex: "codex login"
+        case .claude: "claude auth login"
+        case .antigravity: "agy"
+        }
+    }
 }
 
 public struct UsageWindow: Identifiable, Sendable {
@@ -62,6 +74,25 @@ public enum UsageParser {
             return UsageWindow(id: id, label: label, usedPercent: used, resetsAt: reset)
         }
         return UsageSnapshot(provider: .claude, windows: windows, message: windows.isEmpty ? "No quota windows reported." : nil)
+    }
+
+    public static func antigravity(_ response: [String: Any]) -> UsageSnapshot {
+        guard response["status"] as? String == "SUCCESS",
+              let command = response["command"] as? [String: Any],
+              let data = command["data"] as? [String: Any],
+              let groups = data["groups"] as? [[String: Any]] else {
+            return UsageSnapshot(provider: .antigravity, message: "No subscription limits reported. Launch agy to sign in.")
+        }
+        let primary = groups.first { ($0["name"] as? String)?.localizedCaseInsensitiveContains("gemini") == true } ?? groups.first
+        let buckets = primary?["buckets"] as? [[String: Any]] ?? []
+        let windows = [("5h", "Session"), ("weekly", "Weekly")].compactMap { windowKey, label -> UsageWindow? in
+            guard let bucket = buckets.first(where: { ($0["window"] as? String) == windowKey }),
+                  let remaining = (bucket["remaining_fraction"] as? NSNumber)?.doubleValue, remaining.isFinite else { return nil }
+            let id = bucket["id"] as? String ?? windowKey
+            let reset = (bucket["reset_time"] as? String).flatMap(parseDate).flatMap { $0.timeIntervalSince1970 > 0 ? $0 : nil }
+            return UsageWindow(id: id, label: label, usedPercent: (1 - remaining) * 100, resetsAt: reset)
+        }
+        return UsageSnapshot(provider: .antigravity, windows: windows, message: windows.isEmpty ? "No quota windows reported." : nil)
     }
 
     private static func parseDate(_ value: String) -> Date? {

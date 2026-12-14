@@ -26,11 +26,44 @@ final class UsageParserTests: XCTestCase {
         XCTAssertTrue(result.windows.isEmpty)
         XCTAssertNotNil(result.message)
         XCTAssertTrue(UsageParser.codex([:]).windows.isEmpty)
+        XCTAssertTrue(UsageParser.antigravity([:]).windows.isEmpty)
+        XCTAssertNotNil(UsageParser.antigravity(["status": "ERROR"]).message)
     }
 
     func testMonthlyFallbackAndClamping() {
         let result = UsageParser.codex(["rateLimits": ["planType": "free", "primary": ["usedPercent": 101.0]]])
         XCTAssertEqual(result.windows.first?.label, "Monthly")
         XCTAssertEqual(result.windows.first?.remainingPercent, 0)
+    }
+
+    func testAntigravityPrefersGeminiGroupOrdersSessionBeforeWeeklyAndDropsEpochReset() {
+        let result = UsageParser.antigravity([
+            "status": "SUCCESS",
+            "command": [
+                "name": "usage",
+                "data": [
+                    "groups": [
+                        [
+                            "name": "Claude and GPT models",
+                            "buckets": [
+                                ["id": "3p-weekly", "window": "weekly", "remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z"],
+                                ["id": "3p-5h", "window": "5h", "remaining_fraction": 1]
+                            ]
+                        ],
+                        [
+                            "name": "Gemini Models",
+                            "buckets": [
+                                ["id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.39075, "reset_time": "2026-12-13T08:14:18Z"],
+                                ["id": "gemini-5h", "window": "5h", "remaining_fraction": 0.45125, "reset_time": "1970-01-01T00:00:00Z"]
+                            ]
+                        ]
+                    ]
+                ]
+            ]
+        ])
+        XCTAssertEqual(result.windows.map(\.label), ["Session", "Weekly"])
+        XCTAssertEqual(result.windows.map(\.remainingPercent), [45, 39])
+        XCTAssertNil(result.windows.first?.resetsAt)
+        XCTAssertNotNil(result.windows.last?.resetsAt)
     }
 }

@@ -52,12 +52,14 @@ command_line 'swift run Gauge' 'Build and launch the menu bar app.'
 command_line 'swift run Gauge --diagnose' 'Read live account usage and print quota status.'
 command_line 'codex login' 'Sign in to the Codex CLI.'
 command_line 'claude auth login' 'Sign in to the Claude CLI.'
+command_line 'agy' 'Launch and sign in to the Antigravity CLI.'
 
 heading 'Build and verify'
 command_line 'swift build' 'Build Gauge and resolve package dependencies.'
 command_line 'swift test' 'Run the test suite.'
-command_line 'bash scripts/build-app.sh' 'Build a standalone app at dist/Gauge.app.'
+command_line 'bash scripts/build-app.sh' 'Build a universal standalone app at dist/Gauge.app.'
 command_line 'open dist/Gauge.app' 'Open the standalone app.'
+command_line 'bash scripts/release-app.sh' 'Notarize, staple, and package .zip, .dmg, and Homebrew Cask.'
 
 heading 'Preview and design'
 command_line 'swift run Gauge --render-preview' 'Capture the live panel in Paper and Night appearances.'
@@ -65,13 +67,15 @@ command_line 'swift run Gauge --fixture 87' 'Run with deterministic sample usage
 command_line 'swift run Gauge --fixture 87 --reduce-motion' 'Preview reduced motion without changing system settings.'
 command_line 'swift run Gauge --fixture 87 --render-preview' 'Capture fixture previews in docs/screenshots/.'
 command_line 'swift scripts/render-menubar-icon.swift' 'Regenerate menu bar template images.'
+command_line 'swift scripts/render-architecture.swift' 'Regenerate architecture SVGs and PNGs in docs/.'
 
 heading 'When something is off'
 cat <<'GUIDE'
-  Gauge runs the Codex and Claude CLIs as your macOS user and reuses their
-  existing sign-ins. If a provider is missing or signed out, install its CLI
-  and run the matching login command above. Finder does not inherit custom
-  CODEX_HOME or CLAUDE_CONFIG_DIR values set only in shell startup files.
+  Gauge runs the Codex, Claude, and Antigravity CLIs as your macOS user and
+  reuses their existing sign-ins. If a provider is missing or signed out,
+  install its CLI and run the matching login command above. Finder does not
+  inherit custom CODEX_HOME or CLAUDE_CONFIG_DIR values set only in shell
+  startup files.
 
   The diagnostic command performs real usage reads. It prints quota percentages
   or a status message, never credentials or account identifiers. See README.md
@@ -82,4 +86,5 @@ heading 'Project files'
 file_status 'Package.swift'
 file_status 'Package.resolved'
 file_status 'scripts/build-app.sh'
+file_status 'scripts/release-app.sh'
 printf '\n'
