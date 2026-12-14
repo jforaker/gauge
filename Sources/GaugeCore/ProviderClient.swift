@@ -9,7 +9,11 @@ public enum ProviderClient {
                 guard let executable = CLIEnvironment.find(provider.executable, in: environment) else {
                     return UsageSnapshot(provider: provider, message: "Install the \(provider.rawValue) CLI, then run \(provider.loginCommand).")
                 }
-                return try provider == .codex ? readCodex(executable, environment) : readClaude(executable, environment)
+                switch provider {
+                case .codex: return try readCodex(executable, environment)
+                case .claude: return try readClaude(executable, environment)
+                case .antigravity: return try readAntigravity(executable, environment)
+                }
             } catch {
                 return UsageSnapshot(provider: provider, message: error.localizedDescription)
             }
@@ -57,6 +61,16 @@ public enum ProviderClient {
             throw ProbeError.message("Claude could not read usage. Run claude auth login, then refresh.")
         }
         return UsageParser.claude(usage)
+    }
+
+    private static func readAntigravity(_ executable: String, _ environment: [String: String]) throws -> UsageSnapshot {
+        let session = try JSONLineProcess(executable: executable, arguments: ["usage", "--json"], environment: environment)
+        defer { session.close() }
+        let response = try session.receive { $0["command"] != nil || $0["status"] != nil }
+        guard response["status"] as? String == "SUCCESS" else {
+            throw ProbeError.message("Antigravity could not read usage. Run agy to sign in, then refresh.")
+        }
+        return UsageParser.antigravity(response)
     }
 }
 

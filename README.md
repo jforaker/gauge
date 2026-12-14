@@ -1,8 +1,8 @@
 # Gauge
 
-**SS–04 · AI usage · by Scratch Studios**
+**SS–04 · AI usage · by Small Currents**
 
-A quiet read on what remains. Native macOS menu bar readings for Codex and Claude subscription usage.
+A quiet read on what remains. Native macOS menu bar readings for Codex, Claude, and Antigravity subscription usage.
 
 ## Preview
 
@@ -14,10 +14,10 @@ A quiet read on what remains. Native macOS menu bar readings for Codex and Claud
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-night.svg">
-  <img alt="Architecture of Gauge. The menu bar status item opens a popover of session and weekly readings. An in-memory store refreshes from the Codex and Claude CLIs." src="docs/architecture-paper.svg">
+  <img alt="Architecture of Gauge. The menu bar status item opens a popover of session and weekly readings. An in-memory store refreshes from the Codex, Claude, and Antigravity CLIs." src="docs/architecture-paper.svg">
 </picture>
 
-The status item, the popover, and the two CLIs it reads.
+The status item, the popover, and the CLIs it reads.
 
 ## Run
 
@@ -36,20 +36,21 @@ open dist/Gauge.app
 
 ## Connect providers
 
-Install the Codex and Claude CLIs, then sign in to each one:
+Install the Codex, Claude, and Antigravity CLIs, then sign in to each one:
 
 ```sh
 codex login
 claude auth login
+agy
 ```
 
 Gauge runs those CLIs as your macOS user and reuses their existing sessions. It never collects, copies, or stores your credentials. When launched from Finder, it reads your login-shell `PATH` and also checks common install locations.
 
 Gauge respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR` when they are in its launch environment. Finder does not inherit custom account variables defined only in your shell startup files.
 
-For each read, Gauge requests Codex rate limits through its app-server interface and Claude usage through its control interface. It sends no user prompt; Claude hooks and tools are disabled. These CLI interfaces are experimental and may change as the providers update their tools.
+For each read, Gauge requests Codex rate limits through its app-server interface, Claude usage through its control interface, and Antigravity Gemini model quotas through `agy usage --json`. It sends no user prompt; Claude hooks and tools are disabled. These CLI interfaces are experimental and may change as the providers update their tools.
 
-Readings refresh on startup, every five minutes, after wake, and on manual refresh. If a refresh fails, the previous reading stays visible with a failure notice and its original timestamp. Countdown expiry does not fabricate a refreshed quota. API-key accounts may not report subscription limits.
+Readings refresh on startup, every five minutes, after wake, when a local turn finishes, and on manual refresh. To display live `Working…` activity in the menu bar and popover without extra CLI requests, Gauge watches local lock, session-status, and run-state metadata in `~/.codex`, `~/.claude`, and `~/.gemini` (never reading credentials or storing conversation text). If a refresh fails, the previous reading stays visible with a failure notice and its original timestamp. Countdown expiry does not fabricate a refreshed quota. API-key accounts may not report subscription limits.
 
 ## Verify
 
@@ -60,7 +61,22 @@ swift run Gauge --diagnose
 
 The diagnostic command performs real account-usage reads and prints only quota percentages or a status message. No credentials or account identifiers are printed.
 
-The app is distributed locally with ad-hoc signing. Developer ID signing, notarization, launch at login, account selection, and release packaging are future work.
+## Release packaging
+
+`scripts/build-app.sh` builds a Universal Binary (`arm64` + `x86_64`) at `dist/Gauge.app` with Launch at Login (`SMAppService`) enabled in the app footer. If a `Developer ID Application` certificate is present in Keychain (or passed via `GAUGE_SIGN_IDENTITY`), it signs with the Hardened Runtime and a secure timestamp; otherwise it falls back to ad-hoc signing for local use.
+
+To produce signed, notarized, and stapled website downloads (`dist/Gauge-<version>.zip`, `dist/Gauge-<version>.dmg`, and a ready-to-publish Homebrew Cask at `dist/gauge.rb`):
+
+```sh
+xcrun notarytool store-credentials "gauge-notary" \
+  --apple-id "you@smallcurrents.com" \
+  --team-id "YOUR_TEAM_ID" \
+  --password "app-specific-password"
+
+GAUGE_VERSION=0.1.0 GAUGE_NOTARY_PROFILE=gauge-notary bash scripts/release-app.sh
+```
+
+Account selection remains future work.
 
 ## Design
 
